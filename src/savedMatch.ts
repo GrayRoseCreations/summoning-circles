@@ -1,8 +1,8 @@
-import type { Match } from './rules/match';
+import type { Match } from './rules/state';
 
 // Kept for this browser tab only, so a refresh doesn't lose the match.
 // Change the number whenever the shape of a match changes.
-const KEY = 'summoning-circles-match-1';
+const KEY = 'summoning-circles-match-2';
 
 export function loadMatch(): Match | null {
   try {

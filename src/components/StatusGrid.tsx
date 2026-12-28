@@ -1,6 +1,6 @@
 import { ELEMENT_INFO } from '../data/elements';
 import { MONSTERS, type MonsterId } from '../data/monsters';
-import type { MonsterState } from '../rules/match';
+import type { MonsterState } from '../rules/state';
 
 type States = Partial<Record<MonsterId, Pick<MonsterState, 'status' | 'damage'>>>;
 

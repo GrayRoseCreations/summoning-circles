@@ -76,11 +76,16 @@ details summary { min-height: 32px; cursor: pointer; }
 .field :focus { outline: none; }
 .hex.open:hover, .hex.open:focus-visible, .tap:hover > .hex, .tap:focus-visible > .hex { fill: color-mix(in srgb, var(--accent) 35%, var(--page)); }
 .highlight { fill: none; stroke: var(--accent-text); stroke-width: 2.5; pointer-events: none; }
+.locked { fill: none; stroke: #6fc3ff; stroke-width: 2.5; stroke-dasharray: 3 3; pointer-events: none; }
+.circle-tap { fill: transparent; stroke: #6fc3ff; stroke-width: 3; stroke-dasharray: 5 4; cursor: pointer; }
+.circle-tap:hover, .circle-tap:focus-visible { stroke-dasharray: none; }
 .portal-idle, .portal-acting, .portal-preview { pointer-events: none; }
 .portal-preview { opacity: 0.7; }
 .ring { fill: none; stroke-width: 3; }
 .portal-acting .ring { stroke: var(--accent-text); }
 .portal-target .ring { stroke: #e53935; stroke-dasharray: 5 4; }
+.portal-selected { cursor: pointer; }
+.portal-selected .ring { stroke: #e53935; }
 .portal-target:hover .ring, .portal-target:focus-visible .ring { stroke-dasharray: none; }
 .letter { font-size: 9px; font-weight: 600; }
 .health { fill: #15122b; font-size: 10px; font-weight: 600; }
