@@ -2,16 +2,16 @@ import { useState, type ReactNode } from 'react';
 import { spaceKey, type Tile } from '../board/geometry';
 import { Field, type SummonedMonster } from '../components/Field';
 import { Hand } from '../components/Hand';
-import { GameLog, Side, summonedMonsters } from '../components/MatchBoard';
+import { GameLog, lockedTiles, Side, summonedMonsters, type SeatInfo } from '../components/MatchBoard';
 import { StatusGrid } from '../components/StatusGrid';
 import { getMonster } from '../data/monsters';
 import { findCircles } from '../rules/circles';
 import { applyMove, OPENING_TILES, type Action, type Placement, type PlacingMove } from '../rules/match';
 import {
-  canSummon, healthLeft, isFieldFull, other, playerName, turnTile, type Match, type PlayerId, type PlayerState, type Turns
+  canSummon, healthLeft, isFieldFull, other, turnTile, type Match, type PlayerId, type PlayerState, type Turns
 } from '../rules/state';
 
-interface TurnProps { match: Match; player: PlayerId; send: (action: Action) => void }
+interface TurnProps { match: Match; info: SeatInfo; player: PlayerId; send: (action: Action) => void }
 
 function useHand(tiles: readonly Tile[]) {
   const [selected, setSelected] = useState(0);
@@ -55,7 +55,7 @@ export function Opening({ match, player, send }: TurnProps) {
 
   return (
     <OwnField
-      title={`${playerName(player)}: opening circle`} message={message} me={{ ...me, field }} highlighted={placements.map((p) => p.space)}
+      title={`${match.names[player]}: opening circle`} message={message} me={{ ...me, field }} highlighted={placements.map((p) => p.space)}
       onPlace={allPlaced ? undefined : place} onTapTile={takeBack}
     >
       <Hand tiles={hand.tiles} selected={hand.selected} onSelect={hand.setSelected} used={used} />
@@ -68,7 +68,7 @@ export function Opening({ match, player, send }: TurnProps) {
   );
 }
 
-export function Placing({ match, player, send }: TurnProps) {
+export function Placing({ match, info, player, send }: TurnProps) {
   const me = match.players[player];
   const hand = useHand(me.hand);
   const [space, setSpace] = useState<string | null>(null);
@@ -86,9 +86,9 @@ export function Placing({ match, player, send }: TurnProps) {
 
   return (
     <OwnField
-      title={`${playerName(player)}: place a tile`} message={message} me={{ ...me, field: after.field }}
+      title={`${match.names[player]}: place a tile`} message={message} me={{ ...me, field: after.field }}
       highlighted={space ? [space] : []}
-      onPlace={isFull ? undefined : setSpace}
+      onPlace={isFull ? undefined : setSpace} locked={lockedTiles(match, player)}
       onTapTile={isFull ? (key) => { setSpace(key); setSpin(null); } : undefined}
     >
       <Hand tiles={hand.tiles} selected={hand.selected} onSelect={(i) => { hand.setSelected(i); setSpin(null); }} />
@@ -100,8 +100,8 @@ export function Placing({ match, player, send }: TurnProps) {
         <button type="button" className="primary" disabled={!move} onClick={() => send({ type: 'placing', player, move: move! })}>Confirm</button>
       </div>
       <details className="panel">
-        <summary>See {playerName(other(player))}'s field</summary>
-        <Side match={match} player={other(player)} />
+        <summary>See {match.names[other(player)]}'s field</summary>
+        <Side match={match} player={other(player)} info={info[other(player)]} />
       </details>
       <GameLog log={match.log} />
     </OwnField>
@@ -115,7 +115,7 @@ export function ReplaceTile({ match, player, send }: TurnProps) {
   const { space } = match.replacing!;
   return (
     <OwnField
-      title={`${playerName(player)}: replace a tile`} message="Tempest Siren picked the outlined tile. Choose a tile to replace it. The old one goes back to your hand."
+      title={`${match.names[player]}: replace a tile`} message="Tempest Siren picked the outlined tile. Choose a tile to replace it. The old one goes back to your hand."
       me={{ ...me, field: { ...me.field, [space]: hand.tiles[hand.selected]! } }} highlighted={[space]}
     >
       <Hand tiles={hand.tiles} selected={hand.selected} onSelect={hand.setSelected} />
@@ -133,13 +133,15 @@ interface OwnFieldProps {
   message: string;
   me: PlayerState;
   highlighted: readonly string[];
+  /** Tiles that cannot be swapped or spun. */
+  locked?: readonly string[];
   onPlace?: (space: string) => void;
   onTapTile?: (space: string) => void;
   children: ReactNode;
 }
 
 /** A player's own field while they plan a move, previewing the monsters it would summon. */
-function OwnField({ title, message, me, highlighted, onPlace, onTapTile, children }: OwnFieldProps) {
+function OwnField({ title, message, me, highlighted, locked = [], onPlace, onTapTile, children }: OwnFieldProps) {
   const circles = findCircles(me.field);
   const staying = summonedMonsters(me).filter((m) => circles.some((c) => c.monster === m.id && spaceKey(c.lowest) === spaceKey(m.lowestTile)));
   const arriving = circles
@@ -154,6 +156,7 @@ function OwnField({ title, message, me, highlighted, onPlace, onTapTile, childre
       <Field
         label="Your field" tiles={me.field} monsters={[...staying, ...arriving]} highlighted={highlighted}
         onPlace={onPlace && ((space) => onPlace(spaceKey(space)))} onTapTile={onTapTile}
+        locked={locked} tappable={(space) => !locked.includes(space)}
       />
       {children}
     </main>

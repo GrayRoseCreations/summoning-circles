@@ -2,7 +2,7 @@ import type { MonsterId } from '../data/monsters';
 import { getMonster } from '../data/monsters';
 import type { Random } from './deck';
 import {
-  activeMonsters, healthLeft, isActive, monsterName, other, playerName, statsOf, withLog, withMonster, withPlayer,
+  activeMonsters, healthLeft, isActive, monsterName, other, statsOf, withLog, withMonster, withPlayer,
   type Actor, type Match
 } from './state';
 import { desummonBroken, summonMonsters } from './summoning';
@@ -52,7 +52,7 @@ function startTurn(match: Match, random: Random): Match {
   if (actor.monster === 'griffin') next = withMonster(next, actor, { lock: null });
   const { stun } = next.players[actor.player].monsters[actor.monster]!;
   if (stun === 0) return { ...next, phase: 'combat' };
-  next = withLog(withMonster(next, actor, { stun: stun - 1 }), `${monsterName(actor)} is stunned and skips its turn.`);
+  next = withLog(withMonster(next, actor, { stun: stun - 1 }), `${monsterName(match, actor)} is stunned and skips its turn.`);
   return endTurn(next, random);
 }
 
@@ -71,7 +71,7 @@ function endRound(match: Match, random: Random): Match {
       const healed = Math.min(heal, maxHealth - health);
       if (healed <= 0) continue;
       next = withMonster(next, { player, monster }, { damage: maxHealth - health - healed });
-      next = withLog(next, `${monsterName({ player, monster })} heals ${healed}.`);
+      next = withLog(next, `${monsterName(match, { player, monster })} heals ${healed}.`);
     }
   }
   return summonThen(next, 'placing', random);
@@ -115,27 +115,27 @@ export function attack(match: Match, targets: readonly Target[], random: Random)
     }
   }
   if (reflected > 0) {
-    next = withLog(next, `${monsterName(actor)} takes ${reflected} reflected damage.`);
+    next = withLog(next, `${monsterName(match, actor)} takes ${reflected} reflected damage.`);
     next = dealDamage(next, actor, reflected);
   }
-  return afterAttack(next, actor, random);
+  return afterAttack(next, actor, targets, random);
 }
 
 function hitPlayer(match: Match, actor: Actor, random: Random): Match {
   const victim = other(actor.player);
-  const hit = rollDamage(match, actor, PLAYER_DEFENSE, 4, playerName(victim), random);
+  const hit = rollDamage(match, actor, PLAYER_DEFENSE, 4, match.names[victim], random);
   const health = Math.max(0, match.players[victim].health - hit.damage);
   const next = withPlayer(hit.match, victim, { health });
   if (health > 0) return next;
-  return withLog({ ...next, queue: [], phase: 'over', winner: actor.player }, `${playerName(actor.player)} wins!`);
+  return withLog({ ...next, queue: [], phase: 'over', winner: actor.player }, `${match.names[actor.player]} wins!`);
 }
 
 function hitMonster(match: Match, actor: Actor, victim: Actor, random: Random) {
   const { defense, defenseDie } = statsOf(match.players[victim.player], victim.monster);
-  const hit = rollDamage(match, actor, defense, defenseDie, monsterName(victim), random);
+  const hit = rollDamage(match, actor, defense, defenseDie, monsterName(match, victim), random);
   let next = dealDamage(hit.match, victim, hit.damage);
   if (actor.monster === 'bog-titan' && isActive(next.players[victim.player], victim.monster)) {
-    next = withLog(withMonster(next, victim, { stun: STUN_TURNS }), `${monsterName(victim)} is stunned for ${STUN_TURNS} turns.`);
+    next = withLog(withMonster(next, victim, { stun: STUN_TURNS }), `${monsterName(match, victim)} is stunned for ${STUN_TURNS} turns.`);
   }
   return { match: next, damage: hit.damage };
 }
@@ -145,7 +145,7 @@ function rollDamage(match: Match, actor: Actor, defense: number, die: 2 | 4, tar
   const attackRoll = roll(4, random);
   const defenseRoll = roll(die, random);
   const damage = Math.max(0, strength + attackRoll - (defense + defenseRoll));
-  const line = `${monsterName(actor)} attacks ${targetName}: ` +
+  const line = `${monsterName(match, actor)} attacks ${targetName}: ` +
     `${strength} + ${attackRoll} against ${defense} + ${defenseRoll}, ${damage} damage.`;
   return { match: withLog(match, line), damage };
 }
@@ -159,12 +159,16 @@ function dealDamage(match: Match, victim: Actor, damage: number): Match {
   // The acting monster stays first in the queue until its turn ends.
   const [acting, ...waiting] = match.queue;
   const queue = [acting!, ...waiting.filter((a) => a.player !== victim.player || a.monster !== victim.monster)];
-  return withLog({ ...next, queue }, `${monsterName(victim)} is eliminated.`);
+  return withLog({ ...next, queue }, `${monsterName(match, victim)} is eliminated.`);
 }
 
-function afterAttack(match: Match, actor: Actor, random: Random): Match {
+function afterAttack(match: Match, actor: Actor, targets: readonly Target[], random: Random): Match {
   if (!isActive(match.players[actor.player], actor.monster)) return endTurn(match, random);
-  if (actor.monster === 'fiery-sylph') {
+  // Salamander with only one monster to hit keeps attacking it, like Fiery Sylph.
+  const [only] = targets;
+  const repeatsOnOne = actor.monster === 'salamander' && targets.length === 1 &&
+    only!.kind === 'monster' && isActive(match.players[other(actor.player)], only!.id);
+  if (actor.monster === 'fiery-sylph' || repeatsOnOne) {
     const value = roll(2, random);
     const again = value === 2;
     const next = withLog(match, `${getMonster(actor.monster).name} rolls a ${value} and ${again ? 'attacks again' : 'stops'}.`);

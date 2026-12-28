@@ -1,44 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SPACES, spaceKey, type Tile } from '../src/board/geometry';
+import { areConnected, SPACES, spaceKey, type Tile } from '../src/board/geometry';
+import { actingPlayers, forcedAction } from '../src/bots/decide';
 import type { MonsterId } from '../src/data/monsters';
 import { findCircles } from '../src/rules/circles';
 import { shuffle } from '../src/rules/deck';
-import { attackOptions } from '../src/rules/combat';
-import { act, newMatch, type Placement, type PlacingMove } from '../src/rules/match';
-import { activeMonsters, isFieldFull, type Match, type MonsterState, type PlayerId, type PlayerState, type Turns } from '../src/rules/state';
+import { act, newMatch, type Action } from '../src/rules/match';
+import { activeMonsters, type Match, type MonsterState, type PlayerId, type Turns } from '../src/rules/state';
 import { canTarget, type TileAbility } from '../src/rules/tileAbilities';
 import { active, dice, plain, seeded } from './helpers';
-
-/** Tries every way to place 3 tiles around one corner. */
-function openingFor(player: PlayerState): Placement[] {
-  const spaces = ['1-2', '0-2', '0-3'];
-  const turns: Turns[] = [0, 1, 2];
-  for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) for (let c = 0; c < 5; c++) {
-    if (a === b || b === c || a === c) continue;
-    for (const x of turns) for (const y of turns) for (const z of turns) {
-      const placements = [a, b, c].map((hand, i) => ({ hand, turns: [x, y, z][i]!, space: spaces[i]! }));
-      try {
-        act({ ...newMatch(Math.random), players: [player, player] }, { type: 'opening', player: 0, placements }, Math.random);
-        return placements;
-      } catch {
-        // Not a summoning circle. Try the next arrangement.
-      }
-    }
-  }
-  throw new Error('No opening found');
-}
-
-function randomMove(player: PlayerState, random: () => number): PlacingMove {
-  const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
-  const keys = SPACES.map(spaceKey);
-  const turns = pick([0, 1, 2] as const);
-  const hand = Math.floor(random() * player.hand.length);
-  if (!isFieldFull(player.field)) return { type: 'place', hand, turns, space: pick(keys.filter((k) => !player.field[k])) };
-  return random() < 0.5
-    ? { type: 'replace', hand, turns, space: pick(keys) }
-    : { type: 'spin', space: pick(keys), turns: pick([1, 2] as const) };
-}
 
 function randomAbility(match: Match, random: () => number): TileAbility {
   const player: PlayerId = random() < 0.5 ? 0 : 1;
@@ -50,8 +20,10 @@ function randomAbility(match: Match, random: () => number): TileAbility {
     case 'cloud-serpent': return { kind: 'swap', player, spaces: [a, b] };
     case 'tempest-siren': return { kind: 'discard', player, space: a };
     default: {
-      const circle = findCircles(field).find((c) => c.tiles.every((space) => canTarget(match, player, space)));
-      return circle ? { kind: 'lock', player, circle } : { kind: 'skip' };
+      const near = Object.keys(field).filter((space) => canTarget(match, player, space));
+      const c = near.find((space) => near.some((x) => areConnected([a, x, space])));
+      const x = near.find((space) => c && areConnected([a, space, c]));
+      return c && x ? { kind: 'lock', player, spaces: [a, x, c] } : { kind: 'skip' };
     }
   }
 }
@@ -73,23 +45,10 @@ test('200 random matches all finish with a winner and no lost tiles', () => {
     let match = newMatch(random);
     for (let step = 0; match.phase !== 'over'; step++) {
       assert.ok(step < 5000, `match ${seed} did not finish`);
-      if (match.phase === 'combat') {
-        const { targets, hits } = attackOptions(match);
-        match = act(match, { type: 'attack', targets: shuffle(targets, random).slice(0, hits) }, random);
-      } else if (match.phase === 'ability') {
-        match = act(match, { type: 'ability', ability: randomAbility(match, random) }, random);
-      } else if (match.phase === 'replacing') {
-        const { player } = match.replacing!;
-        match = act(match, { type: 'replace-tile', player, hand: 0, turns: Math.floor(random() * 3) as Turns }, random);
-      } else if (match.phase === 'choosing') {
-        match = act(match, { type: 'choose-circle', circle: match.choices[0]!.circles[1]! }, random);
-      } else {
-        for (const player of [0, 1] as const) {
-          match = match.phase === 'opening'
-            ? act(match, { type: 'opening', player, placements: openingFor(match.players[player]) }, random)
-            : act(match, { type: 'placing', player, move: randomMove(match.players[player], random) }, random);
-        }
-      }
+      const action: Action = match.phase === 'ability'
+        ? { type: 'ability', ability: randomAbility(match, random) }
+        : forcedAction(match, actingPlayers(match)[0]!, random);
+      match = act(match, action, random);
       checkMatch(match);
     }
     assert.equal(match.players[match.winner === 0 ? 1 : 0].health, 0);
@@ -106,7 +65,7 @@ function combat(mine: MonsterId[], theirs: MonsterId[], queue: [PlayerId, Monste
 }
 
 test('monster damage is Attack + d4 minus Defense + d2', () => {
-  const match = combat(['salamander'], ['mud-golem'], [[0, 'salamander']]);
+  const match = combat(['magma-titan'], ['mud-golem'], [[0, 'magma-titan']]);
   const next = act(match, { type: 'attack', targets: [{ kind: 'monster', id: 'mud-golem' }] }, dice([3, 4], [2, 2]));
   assert.equal(next.players[1].monsters['mud-golem']!.damage, 4 + 3 - (3 + 2));
   assert.equal(next.phase, 'placing');
@@ -198,6 +157,16 @@ test('replacing a tile puts the old one in hand, and tiles cannot be replaced be
   assert.deepEqual(match.players[0].hand, [plain('air')]);
   assert.deepEqual(match.players[0].field['4-6'], plain('water'));
   assert.throws(() => act(fullField(0), { type: 'placing', player: 1, move: { type: 'spin', space: '0-0', turns: 1 } }, Math.random));
+});
+
+test('locked tiles cannot be swapped or spun on a full field', () => {
+  const match = fullField(0);
+  const lock = { player: 0 as const, tiles: ['4-0', '4-1', '4-2'] };
+  const me = { ...match.players[0], monsters: { ...match.players[0].monsters, griffin: { ...active(), lock } } };
+  const locked: Match = { ...match, players: [me, match.players[1]] };
+  const spin = (space: string): Action => ({ type: 'placing', player: 0, move: { type: 'spin', space, turns: 1 } });
+  assert.throws(() => act(locked, spin('4-1'), Math.random));
+  assert.ok(act(locked, spin('4-3'), Math.random).pending[0]);
 });
 
 test('faster monsters act first', () => {

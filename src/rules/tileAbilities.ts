@@ -1,16 +1,15 @@
-import type { Tile } from '../board/geometry';
+import { areConnected, type Tile } from '../board/geometry';
 import type { MonsterId } from '../data/monsters';
-import { findCircles, sameCircle, type Circle } from './circles';
 import { endTurn } from './combat';
 import type { Random } from './deck';
-import { isLocked, monsterName, playerName, turnTile, withLog, withMonster, withPlayer, type Match, type PlayerId, type Turns } from './state';
+import { isLocked, monsterName, turnTile, withLog, withMonster, withPlayer, type Match, type PlayerId, type Turns } from './state';
 import { desummonBroken } from './summoning';
 
 export type TileAbility =
   | { kind: 'spin'; player: PlayerId; space: string; turns: 1 | 2 }
   | { kind: 'swap'; player: PlayerId; spaces: readonly [string, string] }
   | { kind: 'discard'; player: PlayerId; space: string }
-  | { kind: 'lock'; player: PlayerId; circle: Circle }
+  | { kind: 'lock'; player: PlayerId; spaces: readonly string[] }
   | { kind: 'skip' };
 
 const USER: Record<Exclude<TileAbility['kind'], 'skip'>, MonsterId> = {
@@ -31,8 +30,8 @@ export function useTileAbility(match: Match, ability: TileAbility, random: Rando
     if (!canTarget(match, player, space)) throw new Error('That tile cannot be targeted');
     return field[space]!;
   };
-  const by = `${monsterName(actor)}`;
-  const where = `on ${playerName(player)}'s field`;
+  const by = monsterName(match, actor);
+  const where = `on ${match.names[player]}'s field`;
 
   switch (ability.kind) {
     case 'spin': {
@@ -52,10 +51,10 @@ export function useTileAbility(match: Match, ability: TileAbility, random: Rando
         phase: 'replacing', replacing: { player, space: ability.space }
       };
     case 'lock': {
-      if (!findCircles(field).some((c) => sameCircle(c, ability.circle))) throw new Error('Pick a complete circle');
-      ability.circle.tiles.forEach(target);
-      const next = withMonster(match, actor, { lock: { player, tiles: ability.circle.tiles } });
-      return endTurn(withLog(next, `${by} locks a circle ${where}.`), random);
+      if (!areConnected(ability.spaces)) throw new Error('Pick 3 connected tiles');
+      ability.spaces.forEach(target);
+      const next = withMonster(match, actor, { lock: { player, tiles: ability.spaces } });
+      return endTurn(withLog(next, `${by} locks 3 tiles ${where}.`), random);
     }
   }
 }

@@ -15,7 +15,7 @@ export interface MonsterState {
   /** Times it came back after being eliminated. Each one costs 1 max Health. */
   rebirths: number;
   /** Tiles this Griffin protects from abilities. */
-  lock: { player: PlayerId; tiles: Circle['tiles'] } | null;
+  lock: { player: PlayerId; tiles: readonly string[] } | null;
 }
 
 export interface PlayerState {
@@ -39,6 +39,7 @@ export interface Match {
    * replacing: a player swaps the tile picked by Tempest Siren.
    */
   phase: 'opening' | 'placing' | 'choosing' | 'combat' | 'ability' | 'replacing' | 'over';
+  names: readonly [string, string];
   players: readonly [PlayerState, PlayerState];
   /** Fields after each player's secret move, kept until both have moved. */
   pending: readonly [PlayerState | null, PlayerState | null];
@@ -53,8 +54,8 @@ export interface Match {
 }
 
 export const other = (player: PlayerId): PlayerId => (player === 0 ? 1 : 0);
-export const playerName = (player: PlayerId) => `Player ${player + 1}`;
-export const monsterName = ({ player, monster }: Actor) => `${playerName(player)}'s ${getMonster(monster).name}`;
+export const monsterName = (match: Match, { player, monster }: Actor) =>
+  `${match.names[player]}'s ${getMonster(monster).name}`;
 export const isFieldFull = (field: FieldTiles) => Object.keys(field).length === SPACES.length;
 
 export const activeMonsters = (player: PlayerState) =>
@@ -86,13 +87,18 @@ export function statsOf(player: PlayerState, id: MonsterId) {
 export const healthLeft = (player: PlayerState, id: MonsterId) =>
   Math.max(1, statsOf(player, id).maxHealth - (player.monsters[id]?.damage ?? 0));
 
+/** Phoenix comes back after being eliminated while it has max Health left to lose. */
+export const canReturn = (player: PlayerState, id: MonsterId) =>
+  id === 'phoenix' && getMonster(id).health - (player.monsters[id]?.rebirths ?? 0) > 1;
+
 /** Whether a matching circle would bring this monster onto the field. */
 export function canSummon(player: PlayerState, id: MonsterId): boolean {
   const state = player.monsters[id];
   if (state?.status !== 'eliminated') return state?.status !== 'active';
-  return id === 'phoenix' && getMonster(id).health - state.rebirths > 1;
+  return canReturn(player, id);
 }
 
+/** Locked tiles are safe from abilities, and cannot be swapped or spun on a full field. */
 export const isLocked = (match: Match, player: PlayerId, space: string) =>
   match.players.some((p) => {
     const lock = p.monsters.griffin?.lock;

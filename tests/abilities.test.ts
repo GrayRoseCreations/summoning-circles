@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rotateTile } from '../src/board/geometry';
 import type { MonsterId } from '../src/data/monsters';
-import { findCircles } from '../src/rules/circles';
 import { attackOptions, type Target } from '../src/rules/combat';
 import { act, type Action } from '../src/rules/match';
 import { healthLeft, isLocked, statsOf, type Match } from '../src/rules/state';
@@ -74,7 +73,18 @@ test('Salamander hits 2 different targets, or 1 if there is only 1', () => {
   assert.throws(() => act(match, hit('griffin', 'griffin'), dice()));
   const next = act(match, hit('griffin', 'bog-titan'), dice([1, 4], [1, 2], [2, 4], [1, 2]));
   assert.deepEqual([next.players[1].monsters.griffin!.damage, next.players[1].monsters['bog-titan']!.damage], [1, 3]);
-  assert.equal(attackOptions(battle([['salamander', '1-0']], [['griffin', '1-0']], [[0, 'salamander']])).hits, 1);
+});
+
+test('Salamander with 1 monster to attack repeats until it rolls a 1 or the monster is gone', () => {
+  const match = battle([['salamander', '1-0']], [['bog-titan', '1-0']], [[0, 'salamander'], [1, 'bog-titan']]);
+  let next = act(match, hit('bog-titan'), dice([1, 4], [2, 2], [2, 2]));
+  assert.equal(next.queue[0]!.monster, 'salamander');
+  next = act(next, hit('bog-titan'), dice([1, 4], [2, 2], [1, 2]));
+  assert.equal(next.queue[0]!.monster, 'bog-titan');
+  const fatal = battle([['salamander', '1-0']], [['griffin', '1-0', { damage: 2 }]], [[0, 'salamander']]);
+  assert.equal(act(fatal, hit('griffin'), dice([4, 4], [1, 2])).phase, 'placing');
+  const open = battle([['salamander', '1-0']], [], [[0, 'salamander']]);
+  assert.equal(act(open, { type: 'attack', targets: [{ kind: 'player' }] }, dice([1, 4], [1, 4])).phase, 'placing');
 });
 
 test('Mud Golem must be targeted first, except by Magma Titan and Steam Hydra', () => {
@@ -197,14 +207,19 @@ test("Tempest Siren's target is replaced by its owner, who takes the old tile ba
 
 test("Griffin's lock blocks tile abilities until its next turn", () => {
   const match = afterAttack('griffin', []);
-  const circle = findCircles(match.players[0].field)[0]!;
-  const locked = act(match, ability({ kind: 'lock', player: 0, circle }), dice());
-  assert.ok(circle.tiles.every((space) => isLocked(locked, 0, space)));
-  assert.ok(!isLocked(locked, 1, circle.tiles[0]), "the other player's tiles are not locked");
+  // Any 3 connected tiles, even in a row, on either field.
+  const row = battle([['griffin', '1-0'], ['phoenix', '1-1']], [['bog-titan', '1-0']], [[0, 'griffin']]);
+  const ready = act(row, hit('bog-titan'), dice([1, 4], [2, 2]));
+  const spaces = ['0-0', '0-1', '0-2'];
+  const locked = act(ready, ability({ kind: 'lock', player: 0, spaces }), dice());
+  assert.ok(spaces.every((space) => isLocked(locked, 0, space)));
+  assert.ok(!isLocked(locked, 1, '0-0'), "the other player's tiles are not locked");
+  assert.throws(() => act(ready, ability({ kind: 'lock', player: 0, spaces: ['0-0', '0-2', '1-1'] }), dice()));
+  assert.ok(isLocked(act(match, ability({ kind: 'lock', player: 1, spaces: ['1-0', '0-0', '0-1'] }), dice()), 1, '1-0'));
 
-  const harpy = battle([['griffin', '1-0', { lock: { player: 0, tiles: circle.tiles } }]], [['harpy', '1-0']], [[1, 'harpy'], [0, 'griffin']]);
+  const harpy = battle([['griffin', '1-0', { lock: { player: 0, tiles: spaces } }]], [['harpy', '1-0']], [[1, 'harpy'], [0, 'griffin']]);
   const blocked = act(harpy, hit('griffin'), dice([1, 4], [2, 2]));
-  assert.throws(() => act(blocked, ability({ kind: 'spin', player: 0, space: circle.tiles[0], turns: 1 }), dice()));
+  assert.throws(() => act(blocked, ability({ kind: 'spin', player: 0, space: '0-0', turns: 1 }), dice()));
   const next = act(blocked, ability({ kind: 'skip' }), dice());
   assert.equal(next.players[0].monsters.griffin!.lock, null, 'the lock ends when Griffin starts its turn');
 });

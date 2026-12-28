@@ -27,16 +27,22 @@ export function readArcs(arcs: readonly [Element, Element, Element]): { main: El
   return null;
 }
 
+/** Every place where 3 spaces meet. The nth tile's nth arc is part of the circle. */
+export const allCorners: readonly Omit<Circle, 'monster'>[] = SPACES.flatMap((lowest) => {
+  const [left, right] = tilesAbove(lowest);
+  const all = SPACES.map(spaceKey);
+  const tiles = [spaceKey(lowest), spaceKey(left), spaceKey(right)] as const;
+  return tiles.every((key) => all.includes(key)) ? [{ lowest, tiles }] : [];
+});
+
 /** Every complete circle on a field that summons a monster. */
 export function findCircles(field: FieldTiles): Circle[] {
-  return SPACES.flatMap((lowest) => {
-    const [upperLeft, upperRight] = tilesAbove(lowest);
-    const keys = [spaceKey(lowest), spaceKey(upperLeft), spaceKey(upperRight)] as const;
-    const [low, left, right] = [field[keys[0]], field[keys[1]], field[keys[2]]];
+  return allCorners.flatMap(({ lowest, tiles }) => {
+    const [low, left, right] = [field[tiles[0]], field[tiles[1]], field[tiles[2]]];
     if (!low || !left || !right) return [];
     // Top arc of the low tile, lower right arc of the left tile, lower left arc of the right tile.
     const match = readArcs([low[0], left[1], right[2]]);
-    return match ? [{ monster: monsterFor(match.main, match.second).id, lowest, tiles: keys }] : [];
+    return match ? [{ monster: monsterFor(match.main, match.second).id, lowest, tiles }] : [];
   });
 }
 

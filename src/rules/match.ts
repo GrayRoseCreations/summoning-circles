@@ -2,7 +2,7 @@ import { SPACES, spaceKey, type Tile } from '../board/geometry';
 import { findCircles, sameCircle, type Circle } from './circles';
 import { attack, continueAfterChoices, summonThen, type Target } from './combat';
 import { buildDeck, shuffle, type Random } from './deck';
-import { isFieldFull, turnTile, type Match, type PlayerId, type PlayerState, type Turns } from './state';
+import { isFieldFull, isLocked, turnTile, type Match, type PlayerId, type PlayerState, type Turns } from './state';
 import { desummonBroken, summon } from './summoning';
 import { replaceTile, useTileAbility, type TileAbility } from './tileAbilities';
 
@@ -29,7 +29,7 @@ export type Action =
   /** Fills the space picked by Tempest Siren. */
   | { type: 'replace-tile'; player: PlayerId; hand: number; turns: Turns };
 
-export function newMatch(random: Random): Match {
+export function newMatch(random: Random, names: Match['names'] = ['Player 1', 'Player 2']): Match {
   const newPlayer = (): PlayerState => {
     const deck = shuffle(buildDeck(), random);
     return {
@@ -37,7 +37,7 @@ export function newMatch(random: Random): Match {
     };
   };
   return {
-    round: 0, phase: 'opening', players: [newPlayer(), newPlayer()], pending: [null, null],
+    round: 0, phase: 'opening', names, players: [newPlayer(), newPlayer()], pending: [null, null],
     choices: [], afterChoices: 'combat', queue: [], replacing: null, winner: null, log: []
   };
 }
@@ -55,6 +55,7 @@ export function act(match: Match, action: Action, random: Random): Match {
     }
     case 'placing':
       requirePhase(match, 'placing');
+      if (action.move.type !== 'place' && isLocked(match, action.player, action.move.space)) throw new Error('That tile is locked');
       return submit(match, action.player, applyMove(match.players[action.player], action.move), random);
     case 'choose-circle':
       requirePhase(match, 'choosing');

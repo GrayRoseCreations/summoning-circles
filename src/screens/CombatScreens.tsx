@@ -1,25 +1,26 @@
 import { useState } from 'react';
-import { MatchBoard, type SideTaps } from '../components/MatchBoard';
+import { areConnected } from '../board/geometry';
+import { MatchBoard, type SeatInfo, type SideTaps } from '../components/MatchBoard';
 import { getMonster, type MonsterId } from '../data/monsters';
-import { findCircles, type Circle } from '../rules/circles';
+import type { Circle } from '../rules/circles';
 import { attackOptions, type Target } from '../rules/combat';
 import type { Action } from '../rules/match';
-import { healthLeft, other, playerName, statsOf, type Match, type PlayerId } from '../rules/state';
+import { healthLeft, other, statsOf, type Match, type PlayerId } from '../rules/state';
 import { canTarget, type TileAbility } from '../rules/tileAbilities';
 
-interface Props { match: Match; send: (action: Action) => void }
+interface Props { match: Match; info: SeatInfo; send: (action: Action) => void }
 
 const circleLabel = (circle: Circle) => `Circle at row ${circle.lowest.row + 1}, space ${circle.lowest.col + 1}`;
 
-export function ChooseCircle({ match, send }: Props) {
+export function ChooseCircle({ match, info, send }: Props) {
   const { player, monster, circles } = match.choices[0]!;
   const name = getMonster(monster).name;
   const options = circles.map((circle) => ({
     circle, label: circleLabel(circle), run: () => send({ type: 'choose-circle', circle })
   }));
   return (
-    <MatchBoard match={match} taps={(side) => (side === player ? { circleTaps: options } : {})}>
-      <p role="status"><strong>{playerName(player)}: place {name}</strong></p>
+    <MatchBoard match={match} info={info} taps={(side) => (side === player ? { circleTaps: options } : {})}>
+      <p role="status"><strong>{match.names[player]}: place {name}</strong></p>
       <p>{circles.length} circles can summon it. Tap one of the outlined ones.</p>
       <div className="targets">
         {options.map((o) => <button key={o.label} type="button" onClick={o.run}>{o.label}</button>)}
@@ -28,7 +29,7 @@ export function ChooseCircle({ match, send }: Props) {
   );
 }
 
-export function Combat({ match, send }: Props) {
+export function Combat({ match, info, send }: Props) {
   const [picked, setPicked] = useState<readonly MonsterId[]>([]);
   const actor = match.queue[0]!;
   const enemyId = other(actor.player);
@@ -56,9 +57,9 @@ export function Combat({ match, send }: Props) {
   });
 
   return (
-    <MatchBoard match={match} taps={taps}>
+    <MatchBoard match={match} info={info} taps={taps}>
       <p role="status">
-        <strong>{playerName(actor.player)}: {name}'s turn</strong> (Attack {attack}).{' '}
+        <strong>{match.names[actor.player]}: {name}'s turn</strong> (Attack {attack}).{' '}
         {attackAll ? '' : hits === 1 ? 'Pick a target.' : `Pick ${hits} targets.`}
       </p>
       <p className="muted">{ability.name}: {ability.text}</p>
@@ -67,7 +68,7 @@ export function Combat({ match, send }: Props) {
         : (
           <div className="targets">
             {targets.map((target) => target.kind === 'player'
-              ? <button key="player" type="button" onClick={() => attackTargets([target])}>Attack {playerName(enemyId)}</button>
+              ? <button key="player" type="button" onClick={() => attackTargets([target])}>Attack {match.names[enemyId]}</button>
               : (
                 <button key={target.id} type="button" aria-pressed={picked.includes(target.id)} onClick={() => pick(target.id)}>
                   {getMonster(target.id).name}, {healthLeft(enemy, target.id)} HP
@@ -80,15 +81,16 @@ export function Combat({ match, send }: Props) {
 }
 
 type TileUser = 'harpy' | 'cloud-serpent' | 'tempest-siren' | 'griffin';
+const TILES_NEEDED: Record<TileUser, number> = { harpy: 1, 'cloud-serpent': 2, 'tempest-siren': 1, griffin: 3 };
 const HELP: Record<TileUser, string> = {
   harpy: 'Tap a tile on either field, then pick a direction.',
   'cloud-serpent': 'Tap two tiles on the same field.',
   'tempest-siren': 'Tap a tile on either field. Its owner has to replace it.',
-  griffin: 'Tap a circle on either field to protect its 3 tiles from abilities.'
+  griffin: 'Tap 3 connected tiles on one field to lock them.'
 };
 
 /** After attacking, a monster may change or lock tiles on either field. */
-export function UseTileAbility({ match, send }: Props) {
+export function UseTileAbility({ match, info, send }: Props) {
   const [picked, setPicked] = useState<{ player: PlayerId; spaces: readonly string[] } | null>(null);
   const actor = match.queue[0]!;
   const monster = getMonster(actor.monster);
@@ -96,17 +98,11 @@ export function UseTileAbility({ match, send }: Props) {
   const use = (ability: TileAbility) => send({ type: 'ability', ability });
 
   const pickTile = (player: PlayerId, space: string) => {
-    const before = user === 'cloud-serpent' && picked?.player === player ? picked.spaces : [];
-    const spaces = before.includes(space) ? before.filter((s) => s !== space) : [...before, space].slice(-2);
+    const before = picked?.player === player ? picked.spaces : [];
+    const spaces = before.includes(space) ? before.filter((s) => s !== space) : [...before, space].slice(-TILES_NEEDED[user]);
     setPicked({ player, spaces });
   };
   const taps = (player: PlayerId): SideTaps => {
-    if (user === 'griffin') {
-      const circles = findCircles(match.players[player].field).filter((c) => c.tiles.every((s) => canTarget(match, player, s)));
-      return {
-        circleTaps: circles.map((circle) => ({ circle, label: circleLabel(circle), run: () => use({ kind: 'lock', player, circle }) }))
-      };
-    }
     return {
       onTapTile: (space) => pickTile(player, space),
       tappable: (space) => canTarget(match, player, space),
@@ -114,10 +110,11 @@ export function UseTileAbility({ match, send }: Props) {
     };
   };
   const [first, second] = picked?.spaces ?? [];
+  const canLock = user === 'griffin' && areConnected(picked?.spaces ?? []);
 
   return (
-    <MatchBoard match={match} taps={taps}>
-      <p role="status"><strong>{playerName(actor.player)}: {monster.name} can use {monster.ability.name}</strong></p>
+    <MatchBoard match={match} info={info} taps={taps}>
+      <p role="status"><strong>{match.names[actor.player]}: {monster.name} can use {monster.ability.name}</strong></p>
       <p>{HELP[user]}</p>
       <div className="targets">
         {picked && first && user === 'harpy' && (
@@ -131,6 +128,9 @@ export function UseTileAbility({ match, send }: Props) {
         )}
         {picked && first && user === 'tempest-siren' && (
           <button type="button" className="primary" onClick={() => use({ kind: 'discard', player: picked.player, space: first })}>Replace this tile</button>
+        )}
+        {picked && canLock && (
+          <button type="button" className="primary" onClick={() => use({ kind: 'lock', player: picked.player, spaces: picked.spaces })}>Lock these tiles</button>
         )}
         <button type="button" className="quiet" onClick={() => use({ kind: 'skip' })}>Skip</button>
       </div>

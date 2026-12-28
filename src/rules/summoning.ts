@@ -1,7 +1,7 @@
 import { getMonster } from '../data/monsters';
 import { findCircles, sameCircle, type Circle } from './circles';
 import {
-  activeMonsters, canSummon, monsterName, playerName, withLog, withMonster, withPlayer,
+  activeMonsters, canSummon, monsterName, withLog, withMonster, withPlayer,
   type Actor, type CircleChoice, type Match, type MonsterState
 } from './state';
 
@@ -19,7 +19,7 @@ export function desummonBroken(match: Match, waiting: readonly Actor[] = []): Ma
       const isIntact = circles.some((c) => c.monster === monster && sameCircle(c, circle!));
       if (isIntact || waiting.some((a) => a.player === player && a.monster === monster)) continue;
       next = withMonster(next, { player, monster }, { status: 'desummoned', circle: null, lock: null });
-      next = withLog(next, `${monsterName({ player, monster })} is desummoned.`);
+      next = withLog(next, `${monsterName(match, { player, monster })} is desummoned.`);
     }
   }
   return next;
@@ -52,6 +52,6 @@ export function summon(match: Match, actor: Actor, circle: Circle): Match {
   const name = getMonster(actor.monster).name;
   return withLog(
     withPlayer(match, actor.player, { monsters: { ...monsters, [actor.monster]: state } }),
-    isRebirth ? `${monsterName(actor)} is reborn.` : `${playerName(actor.player)} summons ${name}.`
+    isRebirth ? `${monsterName(match, actor)} is reborn.` : `${match.names[actor.player]} summons ${name}.`
   );
 }

@@ -32,7 +32,7 @@ export const MONSTERS = [
   {
     id: 'salamander', name: 'Salamander', main: 'fire', second: 'water',
     attack: 4, defense: 1, health: 3, speed: 2, startingRank: 7,
-    ability: { id: 'multi-target', name: 'Multi-target', text: 'Attacks 2 targets of your choice.' }
+    ability: { id: 'multi-target', name: 'Multi-target', text: 'Attacks 2 targets of your choice. With only 1 monster to attack, it rolls a d2 after each hit and keeps attacking until it rolls a 1.' }
   },
   {
     id: 'magma-titan', name: 'Magma Titan', main: 'fire', second: 'earth',
@@ -82,7 +82,7 @@ export const MONSTERS = [
   {
     id: 'griffin', name: 'Griffin', main: 'earth', second: 'air',
     attack: 2, defense: 3, health: 3, speed: 2, startingRank: 8,
-    ability: { id: 'lock', name: 'Lock', text: 'Protects 3 touching tiles that form a circle from abilities until the start of its next turn, or until it leaves the field.' }
+    ability: { id: 'lock', name: 'Lock', text: 'Locks any 3 connected tiles on either field. They cannot be spun, swapped or replaced until its next turn, or until it leaves the field.' }
   },
   {
     id: 'fiery-sylph', name: 'Fiery Sylph', main: 'air', second: 'fire',

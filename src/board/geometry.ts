@@ -36,6 +36,23 @@ export function arcShapes({ x, y }: Point): readonly { path: string; label: Poin
   ];
 }
 
+export function spaceAt(key: string): Space {
+  const [row, col] = key.split('-').map(Number) as [number, number];
+  return { row, col };
+}
+
+export function areTouching(a: string, b: string): boolean {
+  const [p, q] = [centerOf(spaceAt(a)), centerOf(spaceAt(b))];
+  return a !== b && Math.hypot(p.x - q.x, p.y - q.y) < 2 * HALF_WIDTH + 1;
+}
+
+/** True for 3 different tiles where each touches at least one of the others. */
+export function areConnected(keys: readonly string[]): boolean {
+  if (keys.length !== 3 || new Set(keys).size !== 3) return false;
+  const [a, b, c] = keys as [string, string, string];
+  return [areTouching(a, b), areTouching(b, c), areTouching(a, c)].filter(Boolean).length >= 2;
+}
+
 /** A circle is centered on the top corner of its lowest tile. */
 export function circleCenter(lowestTile: Space): Point {
   const { x, y } = centerOf(lowestTile);
