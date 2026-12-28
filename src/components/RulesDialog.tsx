@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { ELEMENT_INFO, portalColor } from '../data/elements';
 import { MONSTERS } from '../data/monsters';
 import { Dialog } from './Dialog';
-import { MonsterSprite } from './MonsterSprite';
+import { MonsterCard } from './MonsterCard';
 
 export function RulesDialog({ onClose }: { onClose: () => void }) {
   const [showMonsters, setShowMonsters] = useState(false);
@@ -34,19 +33,7 @@ function RulesSummary() {
 function MonsterList() {
   return (
     <ul className="monsters">
-      {MONSTERS.map((monster) => (
-        <li key={monster.id}>
-          <div className="portal" style={{ borderColor: portalColor(monster.main, monster.second) }}>
-            <MonsterSprite monster={monster} size={64} />
-          </div>
-          <div>
-            <h3>{monster.name}</h3>
-            <p className="muted">2 {ELEMENT_INFO[monster.main].name} + 1 {ELEMENT_INFO[monster.second].name}</p>
-            <p>Attack {monster.attack}, Defense {monster.defense}, Health {monster.health}, Speed {monster.speed}</p>
-            <p><strong>{monster.ability.name}:</strong> {monster.ability.text}</p>
-          </div>
-        </li>
-      ))}
+      {MONSTERS.map((monster) => <li key={monster.id}><MonsterCard monster={monster} /></li>)}
     </ul>
   );
 }

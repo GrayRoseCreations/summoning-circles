@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ROW_SIZES, rotateTile, spaceKey, SPACES, type Space, type Tile } from '../board/geometry';
 import { Field } from '../components/Field';
 import { Hand } from '../components/Hand';
-import { StatusGrid } from '../components/StatusGrid';
+import { MonsterKey } from '../components/MonsterKey';
 import { getMonster } from '../data/monsters';
 import { chooseCircles, findCircles, type Circle, type FieldTiles } from '../rules/circles';
 import { buildDeck, shuffle } from '../rules/deck';
@@ -69,7 +69,7 @@ export function PracticeScreen() {
         <span>Deck {deck.length}</span>
       </header>
       <div className="panel log" role="status">{log}</div>
-      <StatusGrid states={Object.fromEntries(circles.map((c) => [c.monster, { status: 'active', damage: 0 }]))} />
+      <MonsterKey states={Object.fromEntries(circles.map((c) => [c.monster, { status: 'active', damage: 0 }]))} />
       <Field
         label={`Your field, ${ROW_SIZES.length} rows`}
         tiles={field}

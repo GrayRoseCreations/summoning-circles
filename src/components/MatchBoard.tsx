@@ -1,40 +1,62 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { MonsterId } from '../data/monsters';
 import { activeMonsters, healthLeft, other, type Match, type PlayerId, type PlayerState } from '../rules/state';
+import { Dialog } from './Dialog';
 import { Field, type FieldProps, type SummonedMonster, type Tap } from './Field';
-import { StatusGrid } from './StatusGrid';
+import { MonsterKey } from './MonsterKey';
 
-/** What can be tapped on one player's field right now. */
-export type SideTaps = Pick<FieldProps, 'onTapTile' | 'tappable' | 'highlighted' | 'circleTaps'> & {
-  monster?: (id: MonsterId) => (Tap & { selected?: boolean }) | undefined;
+/** What one player's side shows and allows right now. */
+export type SideView = Partial<Omit<FieldProps, 'label' | 'locked'>> & {
+  monsterTap?: (id: MonsterId) => (Tap & { selected?: boolean }) | undefined;
 };
 
 /** Extra text for each player, such as a bot's personality. */
 export type SeatInfo = readonly [string, string];
 
-interface BoardProps { match: Match; info: SeatInfo; taps?: (player: PlayerId) => SideTaps; children: ReactNode }
+interface BoardProps {
+  match: Match;
+  info: SeatInfo;
+  /** The player whose field is nearest. */
+  viewer?: PlayerId;
+  view?: (player: PlayerId) => SideView;
+  /** The current step, shown in the panel with the latest events. */
+  children: ReactNode;
+}
 
-/** Both fields, with the current step and the game log between them. */
-export function MatchBoard({ match, info, taps, children }: BoardProps) {
+/** Both fields and the current step, sized to fit one screen without scrolling. */
+export function MatchBoard({ match, info, viewer = 0, view, children }: BoardProps) {
+  const [showLog, setShowLog] = useState(false);
+  const side = (player: PlayerId, className: string) =>
+    <Side match={match} player={player} info={info[player]} className={className} view={view?.(player)} />;
   return (
-    <main className="game match">
-      <header className="row wide"><a href="#lobby">Back to lobby</a><strong>Round {match.round}</strong></header>
-      <Side match={match} player={1} info={info[1]} className="opponent" taps={taps?.(1)} />
-      <section className="panel log wide">
-        {children}
-        <GameLog log={match.log} />
+    <main className="match">
+      <header className="row">
+        <a href="#lobby">Back to lobby</a>
+        <strong>{match.round === 0 ? 'Opening' : `Round ${match.round}`}</strong>
+        <button type="button" className="link" onClick={() => setShowLog(true)}>Game log</button>
+      </header>
+      {side(other(viewer), 'opponent')}
+      {side(viewer, 'mine')}
+      <section className="panel step">
+        <div className="actions">{children}</div>
+        <LatestEvents log={match.log} />
       </section>
-      <Side match={match} player={0} info={info[0]} className="mine" taps={taps?.(0)} />
+      {showLog && (
+        <Dialog title="Game log" onClose={() => setShowLog(false)}>
+          {match.log.length === 0 && <p>Nothing has happened yet.</p>}
+          <ol reversed>{[...match.log].reverse().map((line, i) => <li key={match.log.length - i}>{line}</li>)}</ol>
+        </Dialog>
+      )}
     </main>
   );
 }
 
-interface SideProps { match: Match; player: PlayerId; info?: string; className?: string; taps?: SideTaps }
+interface SideProps { match: Match; player: PlayerId; info: string; className: string; view?: SideView }
 
-export function Side({ match, player, info, className = '', taps = {} }: SideProps) {
+function Side({ match, player, info, className, view = {} }: SideProps) {
   const state = match.players[player];
   const actor = match.queue[0];
-  const { monster: monsterTap, ...fieldTaps } = taps;
+  const { monsterTap, ...fieldView } = view;
   const monsters = summonedMonsters(state).map((m): SummonedMonster => {
     const tap = monsterTap?.(m.id);
     const isActing = actor?.player === player && actor.monster === m.id;
@@ -43,11 +65,11 @@ export function Side({ match, player, info, className = '', taps = {} }: SidePro
   return (
     <section className={`side ${className}`} aria-label={match.names[player]}>
       <div className="row">
-        <span><strong>{match.names[player]}: {state.health} HP</strong>{info && <span className="muted"> {info}</span>}</span>
+        <span className="who"><strong>{match.names[player]}: {state.health} HP</strong>{info && <span className="muted"> {info}</span>}</span>
         <span>Deck {state.deck.length}, hand {state.hand.length}</span>
       </div>
-      <StatusGrid states={state.monsters} />
-      <Field label={`${match.names[player]}'s field`} tiles={state.field} monsters={monsters} locked={lockedTiles(match, player)} {...fieldTaps} />
+      <MonsterKey states={state.monsters} player={state} />
+      <Field label={`${match.names[player]}'s field`} tiles={state.field} monsters={monsters} locked={lockedTiles(match, player)} {...fieldView} />
     </section>
   );
 }
@@ -64,15 +86,7 @@ export const lockedTiles = (match: Match, player: PlayerId): readonly string[] =
     return lock?.player === player ? lock.tiles : [];
   });
 
-export function GameLog({ log }: { log: readonly string[] }) {
+export function LatestEvents({ log }: { log: readonly string[] }) {
   if (log.length === 0) return null;
-  return (
-    <>
-      {log.slice(-3).map((line, i) => <p key={i}>{line}</p>)}
-      <details>
-        <summary>Game log</summary>
-        <ol reversed>{[...log].reverse().map((line, i) => <li key={log.length - i}>{line}</li>)}</ol>
-      </details>
-    </>
-  );
+  return <div className="events">{log.slice(-3).map((line, i) => <p key={i}>{line}</p>)}</div>;
 }

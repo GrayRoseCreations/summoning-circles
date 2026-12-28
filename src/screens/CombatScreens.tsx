@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { areConnected } from '../board/geometry';
-import { MatchBoard, type SeatInfo, type SideTaps } from '../components/MatchBoard';
+import { MatchBoard, type SeatInfo, type SideView } from '../components/MatchBoard';
 import { getMonster, type MonsterId } from '../data/monsters';
 import type { Circle } from '../rules/circles';
 import { attackOptions, type Target } from '../rules/combat';
@@ -19,7 +19,7 @@ export function ChooseCircle({ match, info, send }: Props) {
     circle, label: circleLabel(circle), run: () => send({ type: 'choose-circle', circle })
   }));
   return (
-    <MatchBoard match={match} info={info} taps={(side) => (side === player ? { circleTaps: options } : {})}>
+    <MatchBoard match={match} info={info} view={(side) => (side === player ? { circleTaps: options } : {})}>
       <p role="status"><strong>{match.names[player]}: place {name}</strong></p>
       <p>{circles.length} circles can summon it. Tap one of the outlined ones.</p>
       <div className="targets">
@@ -34,7 +34,7 @@ export function Combat({ match, info, send }: Props) {
   const actor = match.queue[0]!;
   const enemyId = other(actor.player);
   const enemy = match.players[enemyId];
-  const { ability, name } = getMonster(actor.monster);
+  const { name } = getMonster(actor.monster);
   const { attack } = statsOf(match.players[actor.player], actor.monster);
   const { targets, hits } = attackOptions(match);
   const attackAll = hits === targets.length;
@@ -46,8 +46,8 @@ export function Combat({ match, info, send }: Props) {
     else attackTargets(next.map((p) => ({ kind: 'monster', id: p })));
   };
   const isTarget = (id: MonsterId) => targets.some((t) => t.kind === 'monster' && t.id === id);
-  const taps = (player: PlayerId): SideTaps => ({
-    monster: (id) => player === enemyId && isTarget(id)
+  const view = (player: PlayerId): SideView => ({
+    monsterTap: (id) => player === enemyId && isTarget(id)
       ? {
         label: `Attack ${getMonster(id).name}, ${healthLeft(enemy, id)} Health`,
         selected: picked.includes(id),
@@ -57,12 +57,11 @@ export function Combat({ match, info, send }: Props) {
   });
 
   return (
-    <MatchBoard match={match} info={info} taps={taps}>
+    <MatchBoard match={match} info={info} view={view}>
       <p role="status">
         <strong>{match.names[actor.player]}: {name}'s turn</strong> (Attack {attack}).{' '}
         {attackAll ? '' : hits === 1 ? 'Pick a target.' : `Pick ${hits} targets.`}
       </p>
-      <p className="muted">{ability.name}: {ability.text}</p>
       {attackAll && targets.length > 1
         ? <button type="button" onClick={() => attackTargets(targets)}>Attack all {targets.length} monsters</button>
         : (
@@ -102,18 +101,16 @@ export function UseTileAbility({ match, info, send }: Props) {
     const spaces = before.includes(space) ? before.filter((s) => s !== space) : [...before, space].slice(-TILES_NEEDED[user]);
     setPicked({ player, spaces });
   };
-  const taps = (player: PlayerId): SideTaps => {
-    return {
-      onTapTile: (space) => pickTile(player, space),
-      tappable: (space) => canTarget(match, player, space),
-      highlighted: picked?.player === player ? picked.spaces : []
-    };
-  };
+  const view = (player: PlayerId): SideView => ({
+    onTapTile: (space) => pickTile(player, space),
+    tappable: (space) => canTarget(match, player, space),
+    highlighted: picked?.player === player ? picked.spaces : []
+  });
   const [first, second] = picked?.spaces ?? [];
   const canLock = user === 'griffin' && areConnected(picked?.spaces ?? []);
 
   return (
-    <MatchBoard match={match} info={info} taps={taps}>
+    <MatchBoard match={match} info={info} view={view}>
       <p role="status"><strong>{match.names[actor.player]}: {monster.name} can use {monster.ability.name}</strong></p>
       <p>{HELP[user]}</p>
       <div className="targets">

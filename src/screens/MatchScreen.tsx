@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { actingPlayers } from '../bots/decide';
-import { GameLog, MatchBoard } from '../components/MatchBoard';
+import { LatestEvents, MatchBoard } from '../components/MatchBoard';
 import { getMonster } from '../data/monsters';
 import { act, type Action } from '../rules/match';
 import type { Match, PlayerId } from '../rules/state';
@@ -89,7 +89,7 @@ function PassDevice({ match, player, onReady }: { match: Match; player: PlayerId
       <h1 className="title small">Pass the device to {match.names[player]}</h1>
       <p className="center muted">{PASS_TEXT[match.phase as keyof typeof PASS_TEXT]}</p>
       <button type="button" className="primary" onClick={onReady}>I'm {match.names[player]}</button>
-      <GameLog log={match.log} />
+      <LatestEvents log={match.log} />
       <div className="spacer" />
     </main>
   );
