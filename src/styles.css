@@ -66,32 +66,19 @@ dialog > header { position: sticky; top: 0; z-index: 1; padding: 12px 0; backgro
 @media (prefers-reduced-motion: reduce) { .pose-1, .pose-2 { animation: none; } }
 
 .game { display: grid; gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 8px; font-size: 0.8rem; }
-.side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .field { display: block; width: 100%; }
 .hex { fill: var(--panel); stroke: var(--line); }
 .hex.placed { fill: var(--raised); }
+.hex.open { cursor: pointer; }
+.hex.open:hover, .hex.open:focus-visible { fill: color-mix(in srgb, var(--accent) 35%, var(--page)); outline: none; }
 .letter { font-size: 9px; font-weight: 600; }
 .health { fill: #15122b; font-size: 10px; font-weight: 600; }
 .log { padding: 8px 12px; }
-.log strong { color: var(--accent-text); }
 .status { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
 .status li { display: grid; place-items: center; height: 22px; border-radius: 4px; background: var(--raised); color: var(--muted); font-size: 10px; font-weight: 600; }
 .status .active { background: var(--accent); color: var(--on-accent); }
-.status .desummoned { background: #b06ad1; color: #15122b; }
 .hand { display: flex; justify-content: center; gap: 6px; }
-.hand-tile { padding: 4px; border: 2px solid transparent; background: transparent; }
-.tile { width: 52px; height: 60px; }
+.hand-tile { flex: 0 1 64px; min-width: 0; padding: 4px; border: 2px solid transparent; background: transparent; }
+.tile { display: block; width: 100%; }
 
-@media (max-width: 479px) { .side:not(.mine) .field { width: 82%; align-self: center; } }
-
-@media (min-width: 900px) {
-  .game { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; max-width: 1200px; padding: 20px; font-size: 0.95rem; }
-  .log { grid-column: 1 / -1; grid-row: 1; }
-  .side { grid-row: 2; }
-  .mine { grid-column: 1; }
-  .mine .field { order: 2; }
-  .mine .row { order: 0; }
-  .mine .status { order: 1; }
-  .mine .hand, .mine .halves, .mine > a { order: 3; }
-  .status li { height: 26px; font-size: 12px; }
-}
+@media (min-width: 900px) and (min-height: 760px) { .game { max-width: 640px; font-size: 0.95rem; } }

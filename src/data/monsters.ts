@@ -6,7 +6,7 @@ export type AbilityId =
   | 'stun' | 'discard-replace' | 'reflect' | 'defend'
   | 'lock' | 'attack-again' | 'swap' | 'spin';
 
-export interface Monster {
+interface MonsterData {
   id: string;
   name: string;
   /** Element on two of the circle's arcs. */
@@ -104,11 +104,12 @@ export const MONSTERS = [
     attack: 2, defense: 1, health: 2, speed: 5, startingRank: 11,
     ability: { id: 'boost-speed', name: 'Boost Speed', text: 'Connected allies get +1 Speed.' }
   }
-] as const satisfies readonly Monster[];
+] as const satisfies readonly MonsterData[];
 
 export type MonsterId = (typeof MONSTERS)[number]['id'];
+export type Monster = MonsterData & { id: MonsterId };
 
-const byId = new Map<string, Monster>(MONSTERS.map((m) => [m.id, m]));
+const byId = new Map<MonsterId, Monster>(MONSTERS.map((m) => [m.id, m]));
 
 export function getMonster(id: MonsterId): Monster {
   return byId.get(id)!;

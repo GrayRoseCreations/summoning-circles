@@ -1,31 +1,59 @@
-import { arcShapes, centerOf, circleCenter, FIELD_HEIGHT, FIELD_WIDTH, hexPath, SPACES, spaceKey, type Point, type Space, type Tile } from '../board/geometry';
+import {
+  arcShapes, centerOf, circleCenter, FIELD_HEIGHT, FIELD_WIDTH, hexPath, SPACES, spaceKey,
+  type Point, type Space, type Tile
+} from '../board/geometry';
 import { ELEMENT_INFO, elementColor, portalColor } from '../data/elements';
 import { getMonster, type MonsterId } from '../data/monsters';
+import type { FieldTiles } from '../rules/circles';
 import { spriteUrl } from './MonsterSprite';
 
 export interface SummonedMonster { id: MonsterId; lowestTile: Space; health: number }
 
 interface FieldProps {
   label: string;
-  tiles: ReadonlyMap<string, Tile>;
+  tiles: FieldTiles;
   monsters: readonly SummonedMonster[];
+  /** When given, empty spaces can be tapped to place a tile. */
+  onPlace?: (space: Space) => void;
 }
 
-export function Field({ label, tiles, monsters }: FieldProps) {
+export function Field({ label, tiles, monsters, onPlace }: FieldProps) {
   return (
-    <svg className="field" viewBox={`-1 -1 ${FIELD_WIDTH + 2} ${FIELD_HEIGHT + 2}`} role="img" aria-label={label}>
+    <svg className="field" viewBox={`-1 -1 ${FIELD_WIDTH + 2} ${FIELD_HEIGHT + 2}`} role={onPlace ? 'group' : 'img'} aria-label={label}>
       {SPACES.map((space) => {
         const tile = tiles.get(spaceKey(space));
         const center = centerOf(space);
-        return (
-          <g key={spaceKey(space)}>
-            <path d={hexPath(center)} className={tile ? 'hex placed' : 'hex'} />
-            {tile && <Arcs tile={tile} center={center} />}
-          </g>
-        );
+        if (tile) {
+          return (
+            <g key={spaceKey(space)}>
+              <path d={hexPath(center)} className="hex placed" />
+              <Arcs tile={tile} center={center} />
+            </g>
+          );
+        }
+        return <EmptySpace key={spaceKey(space)} space={space} center={center} onPlace={onPlace} />;
       })}
       {monsters.map((summoned) => <Portal key={summoned.id} summoned={summoned} />)}
     </svg>
+  );
+}
+
+function EmptySpace({ space, center, onPlace }: { space: Space; center: Point; onPlace?: (space: Space) => void }) {
+  if (!onPlace) return <path d={hexPath(center)} className="hex" />;
+  return (
+    <path
+      d={hexPath(center)}
+      className="hex open"
+      role="button"
+      tabIndex={0}
+      aria-label={`Row ${space.row + 1}, space ${space.col + 1}: place tile`}
+      onClick={() => onPlace(space)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onPlace(space);
+      }}
+    />
   );
 }
 

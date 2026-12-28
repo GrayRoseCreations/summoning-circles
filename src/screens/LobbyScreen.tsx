@@ -6,7 +6,6 @@ export function LobbyScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
   const [hasBot, setHasBot] = useState(false);
   const [ready, setReady] = useState(false);
   const seatsFilled = hasBot;
-  const canStart = seatsFilled && (spectating || ready);
 
   return (
     <main className="page">
@@ -53,10 +52,9 @@ export function LobbyScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
           {ready ? 'Ready. Tap to undo' : 'Ready'}
         </button>
       )}
-      {canStart
-        ? <a className="button primary" href="#game">Start match</a>
-        : <button type="button" className="primary" disabled>Start match</button>}
-      {!seatsFilled && <p className="muted center">Fill both seats to start.</p>}
+      <button type="button" className="primary" disabled>Start match</button>
+      <a className="center" href="#game">Try the practice board</a>
+      <p className="muted center">Matches start in the next build.</p>
     </main>
   );
 }
