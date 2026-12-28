@@ -2,8 +2,8 @@ import { SPACES, spaceKey, type Space, type Tile } from '../board/geometry';
 import type { Element } from '../data/elements';
 import { monsterFor, type MonsterId } from '../data/monsters';
 
-/** Placed tiles by space key. */
-export type FieldTiles = ReadonlyMap<string, Tile>;
+/** Placed tiles by space key. A plain object, so a match can be saved and sent online. */
+export type FieldTiles = Readonly<Record<string, Tile>>;
 
 export interface Circle {
   monster: MonsterId;
@@ -32,7 +32,7 @@ export function findCircles(field: FieldTiles): Circle[] {
   return SPACES.flatMap((lowest) => {
     const [upperLeft, upperRight] = tilesAbove(lowest);
     const keys = [spaceKey(lowest), spaceKey(upperLeft), spaceKey(upperRight)] as const;
-    const [low, left, right] = [field.get(keys[0]), field.get(keys[1]), field.get(keys[2])];
+    const [low, left, right] = [field[keys[0]], field[keys[1]], field[keys[2]]];
     if (!low || !left || !right) return [];
     // Top arc of the low tile, lower right arc of the left tile, lower left arc of the right tile.
     const match = readArcs([low[0], left[1], right[2]]);
@@ -40,12 +40,14 @@ export function findCircles(field: FieldTiles): Circle[] {
   });
 }
 
+export const sameCircle = (a: Circle, b: Circle) => spaceKey(a.lowest) === spaceKey(b.lowest);
+
 /** One circle per monster. A monster stays in its current circle while that circle still summons it. */
 export function chooseCircles(circles: readonly Circle[], current: readonly Circle[]): Circle[] {
   const chosen = new Map<MonsterId, Circle>();
   for (const circle of circles) {
     const before = current.find((c) => c.monster === circle.monster);
-    const isCurrent = before && spaceKey(before.lowest) === spaceKey(circle.lowest);
+    const isCurrent = before && sameCircle(before, circle);
     if (isCurrent || !chosen.has(circle.monster)) chosen.set(circle.monster, circle);
   }
   return [...chosen.values()];

@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { SettingsDialog } from './components/SettingsDialog';
-import { GameScreen } from './screens/GameScreen';
 import { LobbyScreen } from './screens/LobbyScreen';
 import { MainScreen } from './screens/MainScreen';
+import { MatchScreen } from './screens/MatchScreen';
+import { PracticeScreen } from './screens/PracticeScreen';
 import { applySettings, loadSettings, saveSettings, type Settings } from './settings';
 
-type Screen = 'main' | 'lobby' | 'game';
+const SCREENS = ['main', 'lobby', 'game', 'practice'] as const;
+type Screen = (typeof SCREENS)[number];
 
 // The screen lives in the address, so the phone's Back button works.
 function currentScreen(): Screen {
   const name = window.location.hash.slice(1);
-  return name === 'lobby' || name === 'game' ? name : 'main';
+  return SCREENS.find((screen) => screen === name) ?? 'main';
 }
 
 export function App() {
@@ -34,7 +36,8 @@ export function App() {
     saveSettings(next);
   };
 
-  if (screen === 'game') return <GameScreen />;
+  if (screen === 'game') return <MatchScreen />;
+  if (screen === 'practice') return <PracticeScreen />;
   const openSettings = () => setShowSettings(true);
   return (
     <>

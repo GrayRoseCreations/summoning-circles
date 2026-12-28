@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import {
   arcShapes, centerOf, circleCenter, FIELD_HEIGHT, FIELD_WIDTH, hexPath, SPACES, spaceKey,
   type Point, type Space, type Tile
@@ -7,63 +8,87 @@ import { getMonster, type MonsterId } from '../data/monsters';
 import type { FieldTiles } from '../rules/circles';
 import { spriteUrl } from './MonsterSprite';
 
-export interface SummonedMonster { id: MonsterId; lowestTile: Space; health: number }
+export interface SummonedMonster {
+  id: MonsterId;
+  lowestTile: Space;
+  health: number;
+  /** Shown before the move is confirmed, or while it is this monster's turn. */
+  mark?: 'preview' | 'acting';
+  /** When given, the monster can be tapped. */
+  tap?: { label: string; run: () => void };
+}
 
 interface FieldProps {
   label: string;
   tiles: FieldTiles;
   monsters: readonly SummonedMonster[];
+  /** Spaces to outline, such as tiles not confirmed yet. */
+  highlighted?: readonly string[];
   /** When given, empty spaces can be tapped to place a tile. */
   onPlace?: (space: Space) => void;
+  /** When given, these tiles can be tapped. */
+  onTapTile?: (key: string) => void;
+  tappable?: (key: string) => boolean;
 }
 
-export function Field({ label, tiles, monsters, onPlace }: FieldProps) {
+export function Field({ label, tiles, monsters, highlighted = [], onPlace, onTapTile, tappable = () => true }: FieldProps) {
+  const isInteractive = onPlace || onTapTile || monsters.some((m) => m.tap);
   return (
-    <svg className="field" viewBox={`-1 -1 ${FIELD_WIDTH + 2} ${FIELD_HEIGHT + 2}`} role={onPlace ? 'group' : 'img'} aria-label={label}>
+    <svg className="field" viewBox={`-1 -1 ${FIELD_WIDTH + 2} ${FIELD_HEIGHT + 2}`} role={isInteractive ? 'group' : 'img'} aria-label={label}>
       {SPACES.map((space) => {
-        const tile = tiles.get(spaceKey(space));
+        const key = spaceKey(space);
+        const tile = tiles[key];
         const center = centerOf(space);
-        if (tile) {
-          return (
-            <g key={spaceKey(space)}>
-              <path d={hexPath(center)} className="hex placed" />
-              <Arcs tile={tile} center={center} />
-            </g>
-          );
-        }
-        return <EmptySpace key={spaceKey(space)} space={space} center={center} onPlace={onPlace} />;
+        if (!tile) return <EmptySpace key={key} space={space} center={center} onPlace={onPlace} />;
+        const tap = onTapTile && tappable(key) ? () => onTapTile(key) : undefined;
+        return (
+          <g key={key} {...(tap && button(`Row ${space.row + 1}, space ${space.col + 1}: ${describeTile(tile)}`, tap))}>
+            <path d={hexPath(center)} className="hex placed" />
+            <Arcs tile={tile} center={center} />
+          </g>
+        );
       })}
-      {monsters.map((summoned) => <Portal key={summoned.id} summoned={summoned} />)}
+      {highlighted.map((key) => {
+        const [row, col] = key.split('-').map(Number) as [number, number];
+        return <path key={key} d={hexPath(centerOf({ row, col }))} className="highlight" />;
+      })}
+      {monsters.map((summoned) => <Portal key={`${summoned.id} ${spaceKey(summoned.lowestTile)}`} summoned={summoned} />)}
     </svg>
   );
 }
 
+/** Makes an SVG shape work as a button for touch, mouse and keyboard. */
+function button(label: string, onPress: () => void) {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': label,
+    className: 'tap',
+    onClick: onPress,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      onPress();
+    }
+  };
+}
+
 function EmptySpace({ space, center, onPlace }: { space: Space; center: Point; onPlace?: (space: Space) => void }) {
   if (!onPlace) return <path d={hexPath(center)} className="hex" />;
-  return (
-    <path
-      d={hexPath(center)}
-      className="hex open"
-      role="button"
-      tabIndex={0}
-      aria-label={`Row ${space.row + 1}, space ${space.col + 1}: place tile`}
-      onClick={() => onPlace(space)}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        onPlace(space);
-      }}
-    />
-  );
+  const label = `Row ${space.row + 1}, space ${space.col + 1}: place tile`;
+  return <path d={hexPath(center)} {...button(label, () => onPlace(space))} className="hex open" />;
 }
 
 function Portal({ summoned }: { summoned: SummonedMonster }) {
   const monster = getMonster(summoned.id);
   const { x, y } = circleCenter(summoned.lowestTile);
   const box = { x: x - 16, y: y - 17, width: 32, height: 32 };
+  const label = `${monster.name}, ${summoned.health} Health`;
+  const { mark, tap } = summoned;
   return (
-    <g>
-      <title>{`${monster.name}, ${summoned.health} Health`}</title>
+    <g {...(tap && button(tap.label, tap.run))} className={`portal-${mark ?? (tap ? 'target' : 'idle')}`}>
+      <title>{label}</title>
+      {(mark === 'acting' || tap) && <circle cx={x} cy={y} r={25} className="ring" />}
       <circle cx={x} cy={y} r={22} fill={portalColor(monster.main, monster.second)} stroke="#e8c77a" />
       <circle cx={x} cy={y} r={18.5} fill="#15122b" />
       <image {...box} href={spriteUrl(monster, 1)} className="pose-1" />

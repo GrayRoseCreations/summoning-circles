@@ -1,11 +1,19 @@
 import { useState } from 'react';
+import { clearMatch, loadMatch } from '../savedMatch';
+
+const SEAT_2 = { empty: 'Waiting for player', local: 'Player 2 (this device)', bot: 'Bot (hidden)' };
 
 export function LobbyScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [isPublic, setPublic] = useState(false);
   const [spectating, setSpectating] = useState(false);
-  const [hasBot, setHasBot] = useState(false);
+  const [seat2, setSeat2] = useState<keyof typeof SEAT_2>('empty');
   const [ready, setReady] = useState(false);
-  const seatsFilled = hasBot;
+  const [unfinished] = useState(loadMatch);
+  const hasBot = seat2 === 'bot';
+  const seatsFilled = seat2 !== 'empty';
+  // Bots and online players are added in later phases.
+  const canStart = ready && seat2 === 'local' && !spectating;
+  const fillSeat2 = (seat: keyof typeof SEAT_2) => { setSeat2(seat); setReady(false); };
 
   return (
     <main className="page">
@@ -27,11 +35,16 @@ export function LobbyScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
           {spectating ? 'Take seat' : 'Spectate'}
         </button>
       </div>
-      <div className="panel row">
-        <div><p className="muted">Seat 2</p><p><strong>{hasBot ? 'Bot (hidden)' : 'Waiting for player'}</strong></p></div>
-        <button type="button" className="quiet" onClick={() => { setHasBot(!hasBot); setReady(false); }}>
-          {hasBot ? 'Remove bot' : 'Add bot'}
-        </button>
+      <div className="panel stack">
+        <div><p className="muted">Seat 2</p><p><strong>{SEAT_2[seat2]}</strong></p></div>
+        {seatsFilled
+          ? <button type="button" className="quiet" onClick={() => fillSeat2('empty')}>Empty this seat</button>
+          : (
+            <div className="halves">
+              <button type="button" className="quiet" onClick={() => fillSeat2('local')}>Share device</button>
+              <button type="button" className="quiet" onClick={() => fillSeat2('bot')}>Add bot</button>
+            </div>
+          )}
       </div>
       {(hasBot || spectating) && (
         <>
@@ -52,9 +65,12 @@ export function LobbyScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
           {ready ? 'Ready. Tap to undo' : 'Ready'}
         </button>
       )}
-      <button type="button" className="primary" disabled>Start match</button>
-      <a className="center" href="#game">Try the practice board</a>
-      <p className="muted center">Matches start in the next build.</p>
+      {canStart
+        ? <a className="button primary" href="#game" onClick={clearMatch}>Start match</a>
+        : <button type="button" className="primary" disabled>Start match</button>}
+      {(hasBot || spectating) && <p className="muted center">Bots can't play yet. Choose Share device for seat 2.</p>}
+      {unfinished && unfinished.phase !== 'over' && <a className="center" href="#game">Continue your match</a>}
+      <a className="center" href="#practice">Try the practice board</a>
     </main>
   );
 }
