@@ -7,6 +7,7 @@ export function MainScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
   const close = () => setOpen(null);
   return (
     <main className="page">
+      <div><a className="button quiet" href="https://grayrosecreations.github.io/game-hub/">Game Hub</a></div>
       <p className="muted center">GrayRose Creations Games</p>
       <h1 className="title">Summoning Circles</h1>
       <a className="button primary" href="#lobby">Create Lobby</a>
