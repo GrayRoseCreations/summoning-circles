@@ -36,6 +36,7 @@ input[type='color'] { flex: none; width: 64px; padding: 4px; }
 .title { font: 700 1.9rem/1.2 Cinzel, Georgia, serif; color: var(--accent-text); text-align: center; }
 .title.small { font-size: 1.4rem; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.room-key { font-size: 1.3rem; letter-spacing: 0.08em; }
 .stack { display: flex; flex-direction: column; gap: 6px; }
 .thirds { display: flex; flex-wrap: wrap; gap: 8px; }
 .thirds button { flex: 1 1 auto; padding: 0 10px; }
@@ -112,6 +113,9 @@ dialog ol { margin: 0; padding-left: 32px; }
   grid-template: auto minmax(0, 1fr) minmax(0, 1fr) clamp(150px, 27dvh, 240px) / minmax(0, 1fr);
 }
 .link { min-height: 0; padding: 4px 0; border: 0; background: none; color: var(--accent-text); font-weight: 400; text-decoration: underline; }
+.timer { margin-left: 8px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.timer.low { color: #ff7a70; }
+.notice { color: var(--accent-text); }
 .side { display: flex; flex-direction: column; gap: 4px; min-height: 0; min-width: 0; }
 .side .row > :last-child { flex: none; }
 .side .field { flex: 1; min-height: 0; }

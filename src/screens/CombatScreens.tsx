@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { areConnected } from '../board/geometry';
-import { MatchBoard, type SeatInfo, type SideView } from '../components/MatchBoard';
+import { MatchBoard, type SideView } from '../components/MatchBoard';
 import { getMonster, type MonsterId } from '../data/monsters';
 import type { Circle } from '../rules/circles';
 import { attackOptions, type Target } from '../rules/combat';
@@ -8,18 +8,18 @@ import type { Action } from '../rules/match';
 import { healthLeft, other, statsOf, type Match, type PlayerId } from '../rules/state';
 import { canTarget, type TileAbility } from '../rules/tileAbilities';
 
-interface Props { match: Match; info: SeatInfo; send: (action: Action) => void }
+interface Props { match: Match; send: (action: Action) => void }
 
 const circleLabel = (circle: Circle) => `Circle at row ${circle.lowest.row + 1}, space ${circle.lowest.col + 1}`;
 
-export function ChooseCircle({ match, info, send }: Props) {
+export function ChooseCircle({ match, send }: Props) {
   const { player, monster, circles } = match.choices[0]!;
   const name = getMonster(monster).name;
   const options = circles.map((circle) => ({
     circle, label: circleLabel(circle), run: () => send({ type: 'choose-circle', circle })
   }));
   return (
-    <MatchBoard match={match} info={info} view={(side) => (side === player ? { circleTaps: options } : {})}>
+    <MatchBoard match={match} view={(side) => (side === player ? { circleTaps: options } : {})}>
       <p role="status"><strong>{match.names[player]}: place {name}</strong></p>
       <p>{circles.length} circles can summon it. Tap one of the outlined ones.</p>
       <div className="targets">
@@ -29,7 +29,7 @@ export function ChooseCircle({ match, info, send }: Props) {
   );
 }
 
-export function Combat({ match, info, send }: Props) {
+export function Combat({ match, send }: Props) {
   const [picked, setPicked] = useState<readonly MonsterId[]>([]);
   const actor = match.queue[0]!;
   const enemyId = other(actor.player);
@@ -57,7 +57,7 @@ export function Combat({ match, info, send }: Props) {
   });
 
   return (
-    <MatchBoard match={match} info={info} view={view}>
+    <MatchBoard match={match} view={view}>
       <p role="status">
         <strong>{match.names[actor.player]}: {name}'s turn</strong> (Attack {attack}).{' '}
         {attackAll ? '' : hits === 1 ? 'Pick a target.' : `Pick ${hits} targets.`}
@@ -89,7 +89,7 @@ const HELP: Record<TileUser, string> = {
 };
 
 /** After attacking, a monster may change or lock tiles on either field. */
-export function UseTileAbility({ match, info, send }: Props) {
+export function UseTileAbility({ match, send }: Props) {
   const [picked, setPicked] = useState<{ player: PlayerId; spaces: readonly string[] } | null>(null);
   const actor = match.queue[0]!;
   const monster = getMonster(actor.monster);
@@ -110,7 +110,7 @@ export function UseTileAbility({ match, info, send }: Props) {
   const canLock = user === 'griffin' && areConnected(picked?.spaces ?? []);
 
   return (
-    <MatchBoard match={match} info={info} view={view}>
+    <MatchBoard match={match} view={view}>
       <p role="status"><strong>{match.names[actor.player]}: {monster.name} can use {monster.ability.name}</strong></p>
       <p>{HELP[user]}</p>
       <div className="targets">

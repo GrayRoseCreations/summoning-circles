@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { spaceKey, type Tile } from '../board/geometry';
 import type { SummonedMonster } from '../components/Field';
 import { Hand } from '../components/Hand';
-import { lockedTiles, MatchBoard, summonedMonsters, type SeatInfo } from '../components/MatchBoard';
+import { lockedTiles, MatchBoard, summonedMonsters } from '../components/MatchBoard';
 import { getMonster } from '../data/monsters';
 import { findCircles, type FieldTiles } from '../rules/circles';
 import { applyMove, OPENING_TILES, type Action, type Placement, type PlacingMove } from '../rules/match';
@@ -10,7 +10,7 @@ import {
   canSummon, healthLeft, isFieldFull, turnTile, type Match, type PlayerId, type PlayerState, type Turns
 } from '../rules/state';
 
-interface TurnProps { match: Match; info: SeatInfo; player: PlayerId; send: (action: Action) => void }
+interface TurnProps { match: Match; player: PlayerId; send: (action: Action) => void }
 
 function useHand(tiles: readonly Tile[]) {
   const [selected, setSelected] = useState(0);
@@ -26,7 +26,7 @@ function useHand(tiles: readonly Tile[]) {
 
 const nextTurns = (turns: Turns) => ((turns + 1) % 3) as Turns;
 
-export function Opening({ match, info, player, send }: TurnProps) {
+export function Opening({ match, player, send }: TurnProps) {
   const me = match.players[player];
   const hand = useHand(me.hand);
   const [placements, setPlacements] = useState<readonly Placement[]>([]);
@@ -54,7 +54,7 @@ export function Opening({ match, info, player, send }: TurnProps) {
 
   return (
     <PlanningBoard
-      match={match} info={info} player={player} message={message} field={field} highlighted={placements.map((p) => p.space)}
+      match={match} player={player} message={message} field={field} highlighted={placements.map((p) => p.space)}
       onPlace={allPlaced ? undefined : place} onTapTile={takeBack}
     >
       <Hand tiles={hand.tiles} selected={hand.selected} onSelect={hand.setSelected} used={used} />
@@ -67,7 +67,7 @@ export function Opening({ match, info, player, send }: TurnProps) {
   );
 }
 
-export function Placing({ match, info, player, send }: TurnProps) {
+export function Placing({ match, player, send }: TurnProps) {
   const me = match.players[player];
   const hand = useHand(me.hand);
   const [space, setSpace] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export function Placing({ match, info, player, send }: TurnProps) {
 
   return (
     <PlanningBoard
-      match={match} info={info} player={player} message={message} field={after.field}
+      match={match} player={player} message={message} field={after.field}
       highlighted={space ? [space] : []}
       onPlace={isFull ? undefined : setSpace}
       onTapTile={isFull ? (key) => { setSpace(key); setSpin(null); } : undefined}
@@ -103,13 +103,13 @@ export function Placing({ match, info, player, send }: TurnProps) {
 }
 
 /** Tempest Siren picked one of this player's tiles. They choose what goes in its place. */
-export function ReplaceTile({ match, info, player, send }: TurnProps) {
+export function ReplaceTile({ match, player, send }: TurnProps) {
   const me = match.players[player];
   const hand = useHand(me.hand);
   const { space } = match.replacing!;
   return (
     <PlanningBoard
-      match={match} info={info} player={player} message="Tempest Siren picked the outlined tile. Choose what replaces it. The old tile goes back to your hand."
+      match={match} player={player} message="Tempest Siren picked the outlined tile. Choose what replaces it. The old tile goes back to your hand."
       field={{ ...me.field, [space]: hand.tiles[hand.selected]! }} highlighted={[space]}
     >
       <Hand tiles={hand.tiles} selected={hand.selected} onSelect={hand.setSelected} />
@@ -133,12 +133,12 @@ interface PlanningBoardProps extends Omit<TurnProps, 'send'> {
 }
 
 /** The match board while a player plans a move, previewing the monsters it would summon. */
-function PlanningBoard({ match, info, player, message, field, highlighted, onPlace, onTapTile, children }: PlanningBoardProps) {
+function PlanningBoard({ match, player, message, field, highlighted, onPlace, onTapTile, children }: PlanningBoardProps) {
   const me = { ...match.players[player], field };
   const locked = lockedTiles(match, player);
   return (
     <MatchBoard
-      match={match} info={info} viewer={player}
+      match={match} viewer={player}
       view={(side) => side !== player ? {} : {
         tiles: field, monsters: previewMonsters(me), highlighted, onTapTile,
         tappable: (space) => !locked.includes(space),

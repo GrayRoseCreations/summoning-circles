@@ -2,9 +2,11 @@ export interface Settings {
   fontSize: 'small' | 'normal' | 'large';
   fontColor: string;
   pageColor: string;
+  /** Shown to other players online. Empty until they choose one. */
+  name: string;
 }
 
-export const DEFAULT_SETTINGS: Settings = { fontSize: 'normal', fontColor: '#f1eefc', pageColor: '#15122b' };
+export const DEFAULT_SETTINGS: Settings = { fontSize: 'normal', fontColor: '#f1eefc', pageColor: '#15122b', name: '' };
 
 const STORAGE_KEY = 'summoning-circles-settings';
 const FONT_SIZES: Record<Settings['fontSize'], string> = { small: '14px', normal: '16px', large: '19px' };
@@ -21,7 +23,8 @@ export function parseSettings(text: string | null): Settings {
   return {
     fontSize: size === 'small' || size === 'normal' || size === 'large' ? size : DEFAULT_SETTINGS.fontSize,
     fontColor: isColor(saved.fontColor) ? saved.fontColor : DEFAULT_SETTINGS.fontColor,
-    pageColor: isColor(saved.pageColor) ? saved.pageColor : DEFAULT_SETTINGS.pageColor
+    pageColor: isColor(saved.pageColor) ? saved.pageColor : DEFAULT_SETTINGS.pageColor,
+    name: typeof saved.name === 'string' ? saved.name.slice(0, 24) : DEFAULT_SETTINGS.name
   };
 }
 

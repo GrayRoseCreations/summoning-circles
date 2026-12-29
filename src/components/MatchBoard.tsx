@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { MonsterId } from '../data/monsters';
 import { activeMonsters, healthLeft, other, type Match, type PlayerId, type PlayerState } from '../rules/state';
+import { useBoardSettings } from './BoardContext';
 import { Dialog } from './Dialog';
 import { Field, type FieldProps, type SummonedMonster, type Tap } from './Field';
 import { MonsterKey } from './MonsterKey';
@@ -10,13 +11,9 @@ export type SideView = Partial<Omit<FieldProps, 'label' | 'locked'>> & {
   monsterTap?: (id: MonsterId) => (Tap & { selected?: boolean }) | undefined;
 };
 
-/** Extra text for each player, such as a bot's personality. */
-export type SeatInfo = readonly [string, string];
-
 interface BoardProps {
   match: Match;
-  info: SeatInfo;
-  /** The player whose field is nearest. */
+  /** The player whose field is nearest, when it is not the usual one. */
   viewer?: PlayerId;
   view?: (player: PlayerId) => SideView;
   /** The current step, shown in the panel with the latest events. */
@@ -24,21 +21,29 @@ interface BoardProps {
 }
 
 /** Both fields and the current step, sized to fit one screen without scrolling. */
-export function MatchBoard({ match, info, viewer = 0, view, children }: BoardProps) {
+export function MatchBoard({ match, viewer, view, children }: BoardProps) {
+  const { descriptions, viewer: usualViewer, exit, secondsLeft, notice } = useBoardSettings();
+  const nearest = viewer ?? usualViewer;
   const [showLog, setShowLog] = useState(false);
   const side = (player: PlayerId, className: string) =>
-    <Side match={match} player={player} info={info[player]} className={className} view={view?.(player)} />;
+    <Side match={match} player={player} info={descriptions[player]} className={className} view={view?.(player)} />;
   return (
     <main className="match">
       <header className="row">
-        <a href="#lobby">Back to lobby</a>
-        <strong>{match.round === 0 ? 'Opening' : `Round ${match.round}`}</strong>
+        <button type="button" className="link" onClick={exit.run}>{exit.label}</button>
+        <strong>
+          {match.round === 0 ? 'Opening' : `Round ${match.round}`}
+          {typeof secondsLeft === 'number' && <span className={secondsLeft <= 10 ? 'timer low' : 'timer'}>{secondsLeft}s</span>}
+        </strong>
         <button type="button" className="link" onClick={() => setShowLog(true)}>Game log</button>
       </header>
-      {side(other(viewer), 'opponent')}
-      {side(viewer, 'mine')}
+      {side(other(nearest), 'opponent')}
+      {side(nearest, 'mine')}
       <section className="panel step">
-        <div className="actions">{children}</div>
+        <div className="actions">
+          {notice && <p className="notice" role="alert">{notice}</p>}
+          {children}
+        </div>
         <LatestEvents log={match.log} />
       </section>
       {showLog && (

@@ -9,7 +9,7 @@ test('missing or damaged settings fall back to the defaults', () => {
 });
 
 test('saved settings are kept', () => {
-  const saved = { fontSize: 'large', fontColor: '#000000', pageColor: '#ffffff' };
+  const saved = { fontSize: 'large', fontColor: '#000000', pageColor: '#ffffff', name: 'Dana' };
   assert.deepEqual(parseSettings(JSON.stringify(saved)), saved);
 });
 
