@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { play } from '../audio/sounds';
 import { spaceKey, type Tile } from '../board/geometry';
 import type { SummonedMonster } from '../components/Field';
 import { Hand } from '../components/Hand';
@@ -142,7 +143,7 @@ function PlanningBoard({ match, player, message, field, highlighted, onPlace, on
       view={(side) => side !== player ? {} : {
         tiles: field, monsters: previewMonsters(me), highlighted, onTapTile,
         tappable: (space) => !locked.includes(space),
-        onPlace: onPlace && ((space) => onPlace(spaceKey(space)))
+        onPlace: onPlace && ((space) => { play('tile'); onPlace(spaceKey(space)); })
       }}
     >
       <p role="status"><strong>{match.names[player]}:</strong> {message}</p>

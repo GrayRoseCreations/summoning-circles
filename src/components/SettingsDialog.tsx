@@ -1,3 +1,4 @@
+import { AudioSettings } from '../audio/AudioControls';
 import { contrast, DEFAULT_SETTINGS, type Settings } from '../settings';
 import { AccountSettings } from './AccountSettings';
 import { Dialog } from './Dialog';
@@ -14,6 +15,7 @@ export function SettingsDialog({ settings, canSignIn, onChange, onClose }: Props
   return (
     <Dialog title="Settings" onClose={onClose}>
       <AccountSettings name={settings.name} canSignIn={canSignIn} onNameChange={(name) => onChange({ ...settings, name })} />
+      <AudioSettings />
       <label className="row">
         Font size
         <select value={settings.fontSize} onChange={(e) => onChange({ ...settings, fontSize: e.target.value as Settings['fontSize'] })}>

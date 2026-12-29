@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMatchMusic } from '../audio/useMatchMusic';
 import { actingPlayers } from '../bots/decide';
 import { BoardContext, type BoardSettings } from '../components/BoardContext';
 import { LatestEvents, MatchBoard } from '../components/MatchBoard';
@@ -7,6 +8,7 @@ import type { Action } from '../rules/match';
 import type { Match, PlayerId } from '../rules/state';
 import { ChooseCircle, Combat, UseTileAbility } from './CombatScreens';
 import { Opening, Placing, ReplaceTile } from './PlanningScreens';
+import { useMatchSounds } from './useMatchSounds';
 
 interface Props {
   match: Match;
@@ -21,6 +23,8 @@ interface Props {
 
 /** Shows whatever the match needs next, for local and online matches alike. */
 export function MatchView({ board, ...props }: Props) {
+  useMatchMusic();
+  useMatchSounds(props.match, props.controls);
   return <BoardContext.Provider value={board}><CurrentStep {...props} /></BoardContext.Provider>;
 }
 

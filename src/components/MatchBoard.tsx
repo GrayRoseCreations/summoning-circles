@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { MuteButton } from '../audio/AudioControls';
 import type { MonsterId } from '../data/monsters';
 import { activeMonsters, healthLeft, other, type Match, type PlayerId, type PlayerState } from '../rules/state';
 import { useBoardSettings } from './BoardContext';
@@ -35,7 +36,10 @@ export function MatchBoard({ match, viewer, view, children }: BoardProps) {
           {match.round === 0 ? 'Opening' : `Round ${match.round}`}
           {typeof secondsLeft === 'number' && <span className={secondsLeft <= 10 ? 'timer low' : 'timer'}>{secondsLeft}s</span>}
         </strong>
-        <button type="button" className="link" onClick={() => setShowLog(true)}>Game log</button>
+        <span className="row">
+          <MuteButton className="link" />
+          <button type="button" className="link" onClick={() => setShowLog(true)}>Game log</button>
+        </span>
       </header>
       {side(other(nearest), 'opponent')}
       {side(nearest, 'mine')}
