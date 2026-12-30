@@ -6,6 +6,7 @@ import { LatestEvents, MatchBoard } from '../components/MatchBoard';
 import { getMonster } from '../data/monsters';
 import type { Action } from '../rules/match';
 import type { Match, PlayerId } from '../rules/state';
+import { useStats } from '../stats';
 import { ChooseCircle, Combat, UseTileAbility } from './CombatScreens';
 import { Opening, Placing, ReplaceTile } from './PlanningScreens';
 import { useMatchSounds } from './useMatchSounds';
@@ -15,6 +16,8 @@ interface Props {
   board: BoardSettings;
   /** Players who decide on this device. */
   controls: readonly PlayerId[];
+  /** The seats played on this device, even while a move is on its way. */
+  seats?: readonly PlayerId[];
   isBot: (player: PlayerId) => boolean;
   send: (action: Action) => void;
   onPlayAgain?: () => void;
@@ -22,13 +25,17 @@ interface Props {
 }
 
 /** Shows whatever the match needs next, for local and online matches alike. */
-export function MatchView({ board, ...props }: Props) {
+export function MatchView({ board, seats, ...props }: Props) {
   useMatchMusic();
+  useStats({
+    match: props.match, seats: seats ?? props.controls, isHost: props.onPlayAgain !== undefined,
+    names: [board.descriptions[0] || props.match.names[0], board.descriptions[1] || props.match.names[1]]
+  });
   useMatchSounds(props.match, props.controls);
   return <BoardContext.Provider value={board}><CurrentStep {...props} /></BoardContext.Provider>;
 }
 
-function CurrentStep({ match, controls, isBot, send, onPlayAgain, onEndStuckTurn }: Omit<Props, 'board'>) {
+function CurrentStep({ match, controls, isBot, send, onPlayAgain, onEndStuckTurn }: Omit<Props, 'board' | 'seats'>) {
   // Hands are secret, so two players sharing a device each confirm they hold it before theirs is shown.
   const [holder, setHolder] = useState<PlayerId | null>(null);
 

@@ -133,6 +133,7 @@ function GuestMatch({ roomKey, uid, view }: { roomKey: string; uid: string; view
         notice: error || (seat === null ? 'You are watching.' : undefined)
       }}
       controls={canMove ? [seat] : []}
+      seats={seat === null ? [] : [seat]}
       isBot={isBot}
       send={send}
     />
